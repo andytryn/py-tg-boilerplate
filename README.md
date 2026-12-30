@@ -85,6 +85,25 @@ python -m venv .venv
 copy .env.example .env                            # cp on POSIX
 ```
 
+### Instalasi otomatis dengan `setup.py`
+
+Untuk VPS Linux, jalankan installer interaktif yang membuat `.venv`, menulis `.env`, memasang dependency, dan (opsional) memasang service systemd untuk autostart saat boot:
+
+```sh
+python3 setup.py
+```
+
+Installer akan menanyakan:
+
+- `BOT_TOKEN` (wajib, format `<angka>:<token>`)
+- `TELEGRAM_SUPERADMIN_ID` (wajib, angka positif)
+- `DATABASE_PATH` (default `./data/bot.sqlite`)
+- `LOG_LEVEL` (default `info`; pilihan: `trace`, `debug`, `info`, `warn`, `error`, `fatal`)
+- apakah dependency dipasang sekarang (`pip install -e .`)
+- apakah service systemd `py-tg-boilerplate.service` dipasang dan diaktifkan (`systemctl enable --now`)
+
+Service systemd memakai `WorkingDirectory` root proyek, menjalankan `.venv/bin/python -m src.main`, `Restart=on-failure`, dan `KillSignal=SIGINT` agar shutdown tetap graceful. Lihat log dengan `journalctl -u py-tg-boilerplate -f`.
+
 Set `BOT_TOKEN` and `TELEGRAM_SUPERADMIN_ID` in `.env`. Optional values include `DATABASE_PATH` (default `./data/bot.sqlite`) and `LOG_LEVEL` (`trace`, `debug`, `info`, `warn`, `error`, or `fatal`). Never commit `.env` or credentials.
 
 ```sh
@@ -295,6 +314,8 @@ py-tg-boilerplate/
 ├── AGENT.md                                    # Instructions for coding agents
 ├── ARCHITECTURE.md                             # Layer boundaries and implementation rules
 ├── pyproject.toml                              # Dependencies, scripts, and tool configuration
+├── setup.py                                    # Interactive installer (.env + venv + systemd)
+├── src/setup_test.py                           # Installer helper tests
 └── README.md                                   # Setup and usage guide
 ```
 
