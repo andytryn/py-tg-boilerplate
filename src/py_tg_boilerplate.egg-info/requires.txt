@@ -1,0 +1,9 @@
+aiogram==3.22.0
+python-dotenv==1.1.1
+tzdata==2025.2
+
+[dev]
+pytest==8.4.2
+pytest-asyncio==1.1.0
+ruff==0.14.4
+pyright==1.1.407
