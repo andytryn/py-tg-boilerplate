@@ -1,0 +1,39 @@
+[project]
+name = "py-tg-boilerplate"
+version = "1.0.0"
+description = "A production-minded starter for private-chat Telegram bots, built with Python, python-telegram-bot, and SQLite."
+requires-python = ">=3.12"
+dependencies = [
+  "python-telegram-bot==22.5",
+  "python-dotenv==1.1.1",
+  "tzdata==2025.2",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest==8.4.2",
+  "pytest-asyncio==1.1.0",
+  "ruff==0.14.4",
+  "pyright==1.1.407",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["src"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.pyright]
+typeCheckingMode = "standard"
+pythonVersion = "3.12"
+include = ["src"]
