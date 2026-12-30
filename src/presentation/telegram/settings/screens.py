@@ -1,4 +1,4 @@
-from typing import Any
+from aiogram.types import CallbackQuery
 
 from src.application.user_service import UserService
 from src.presentation.telegram.i18n import t
@@ -7,35 +7,41 @@ from src.presentation.telegram.settings.keyboards import (
     settings_menu_callbacks,
     time_zone_keyboard,
 )
-from src.presentation.telegram.shared import language_for_update
+from src.presentation.telegram.shared import (
+    callback_message,
+    edit_callback_message,
+    is_private_callback,
+    language_for_callback,
+)
 
 
 async def show_settings_menu(
-    update: Any,
+    query: CallbackQuery,
     users: UserService,
     answer_callback: bool = True,
 ) -> None:
-    query = update.callback_query
-    user = update.effective_user
-    if query is None:
+    if callback_message(query) is None:
+        await query.answer()
         return
-    if user is None or update.effective_chat is None or update.effective_chat.type != "private":
+    if not is_private_callback(query):
         await query.answer(
-            text=t(language_for_update(update, users), "settingsPrivate"), show_alert=True
+            text=t(language_for_callback(query, users), "settingsPrivate"), show_alert=True
         )
         return
-    if not users.can_access_settings_menu(user.id):
-        await query.answer(text=t(users.get_language(user.id), "accessDenied"), show_alert=True)
+    if not users.can_access_settings_menu(query.from_user.id):
+        await query.answer(
+            text=t(users.get_language(query.from_user.id), "accessDenied"), show_alert=True
+        )
         return
 
-    language = users.get_language(user.id)
+    language = users.get_language(query.from_user.id)
     keyboard = InlineKeyboard()
     menu_callbacks = settings_menu_callbacks(
         {
-            "settings": users.can_access_settings_menu(user.id),
-            "timezone": users.can_access_time_zone_menu(user.id),
-            "language": users.can_access_language_menu(user.id),
-            "admin": users.can_access_admin_panel(user.id),
+            "settings": users.can_access_settings_menu(query.from_user.id),
+            "timezone": users.can_access_time_zone_menu(query.from_user.id),
+            "language": users.can_access_language_menu(query.from_user.id),
+            "admin": users.can_access_admin_panel(query.from_user.id),
         }
     )
     if "settings:timezone" in menu_callbacks:
@@ -46,31 +52,35 @@ async def show_settings_menu(
         keyboard.row().text(t(language, "admin"), "settings:admin")
     keyboard.row().text(t(language, "home"), "menu:home")
 
-    await query.edit_message_text(t(language, "settings"), reply_markup=keyboard.build())
+    await edit_callback_message(query, t(language, "settings"), reply_markup=keyboard.build())
     if answer_callback:
         await query.answer()
 
 
 async def show_time_zone_menu(
-    update: Any,
+    query: CallbackQuery,
     users: UserService,
     answer_callback: bool = True,
 ) -> None:
-    query = update.callback_query
-    user = update.effective_user
-    if query is None:
+    if callback_message(query) is None:
+        await query.answer()
         return
-    if user is None or update.effective_chat is None or update.effective_chat.type != "private":
+    if not is_private_callback(query):
         await query.answer(
-            text=t(language_for_update(update, users), "settingsPrivate"), show_alert=True
+            text=t(language_for_callback(query, users), "settingsPrivate"), show_alert=True
         )
         return
-    if not users.can_access_settings_menu(user.id) or not users.can_access_time_zone_menu(user.id):
-        await query.answer(text=t(users.get_language(user.id), "accessDenied"), show_alert=True)
+    if not users.can_access_settings_menu(
+        query.from_user.id
+    ) or not users.can_access_time_zone_menu(query.from_user.id):
+        await query.answer(
+            text=t(users.get_language(query.from_user.id), "accessDenied"), show_alert=True
+        )
         return
-    current = users.get_time_zone(user.id)
-    language = users.get_language(user.id)
-    await query.edit_message_text(
+    current = users.get_time_zone(query.from_user.id)
+    language = users.get_language(query.from_user.id)
+    await edit_callback_message(
+        query,
         t(language, "timeZoneText", {"zone": current}),
         reply_markup=time_zone_keyboard(current, language).build(),
     )

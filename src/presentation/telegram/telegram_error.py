@@ -1,10 +1,10 @@
 from typing import Any
 
-from telegram.error import TelegramError
+from aiogram.exceptions import TelegramAPIError, TelegramNetworkError
 
 
 def safe_telegram_error_details(error: Any) -> dict[str, str]:
-    if isinstance(error, TelegramError):
+    if isinstance(error, (TelegramAPIError, TelegramNetworkError)):
         return {"errorName": "TelegramError"}
     if type(error) is Exception:
         return {"errorName": "Error"}

@@ -1,17 +1,17 @@
 <div align="center">
   <h1>Telegram Bot Boilerplate</h1>
-  <p>A production-minded starter for private-chat Telegram bots, built with Python, python-telegram-bot, and SQLite.</p>
+  <p>A production-minded starter for private-chat Telegram bots, built with Python, aiogram, and SQLite.</p>
   <p>
     <a href="https://github.com/andytryn/py-tg-boilerplate/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/andytryn/py-tg-boilerplate?style=for-the-badge&logo=github&label=Stars&color=181717"></a>
     <a href="https://github.com/andytryn/py-tg-boilerplate/issues"><img alt="GitHub issues" src="https://img.shields.io/github/issues/andytryn/py-tg-boilerplate?style=for-the-badge&logo=github&label=Issues&color=8957e5"></a>
     <a href="https://www.python.org/"><img alt="Python 3.12 or newer" src="https://img.shields.io/badge/Python-%3E%3D3.12-3776AB.svg?style=for-the-badge&logo=python&logoColor=white"></a>
     <a href="https://docs.python.org/3/library/sqlite3.html"><img alt="SQLite persistence" src="https://img.shields.io/badge/SQLite-persistence-003B57.svg?style=for-the-badge&logo=sqlite&logoColor=white"></a>
-    <a href="https://python-telegram-bot.org/"><img alt="python-telegram-bot library" src="https://img.shields.io/badge/python--telegram--bot-22.5-2AABEE.svg?style=for-the-badge&logo=telegram&logoColor=white"></a>
+    <a href="https://docs.aiogram.dev/"><img alt="aiogram library" src="https://img.shields.io/badge/aiogram-3.22-2AABEE.svg?style=for-the-badge&logo=telegram&logoColor=white"></a>
     <a href="https://docs.astral.sh/ruff/"><img alt="Ruff lint and format" src="https://img.shields.io/badge/Ruff-lint%20%26%20format-D7FF64.svg?style=for-the-badge&logo=ruff&logoColor=black"></a>
   </p>
 </div>
 
-A clean, product-agnostic starter with account registration and moderation, a role-based Admin Panel, user-specific time-zone settings, process controls, a CLI logger, and table-scoped SQL migrations. It is a Python port of the TypeScript `tg-boilerplate` with matching behavior, schema, permissions, localization, and tests. All Telegram Bot API access goes through the python-telegram-bot library — never through raw HTTP.
+A clean, product-agnostic starter with account registration and moderation, a role-based Admin Panel, user-specific time-zone settings, process controls, a CLI logger, and table-scoped SQL migrations. It is a Python port of the TypeScript `tg-boilerplate` with matching behavior, schema, permissions, localization, and tests. All Telegram Bot API access goes through the aiogram library — never through raw HTTP.
 
 # AI implementation prompt (copy and paste)
 
@@ -29,7 +29,7 @@ Do not treat this prompt or previous chat messages as a replacement for those do
 
 ## Project purpose and boundaries
 
-This is a generic, product-agnostic Telegram bot boilerplate built with Python, python-telegram-bot, and SQLite. Keep it generic; do not import product-specific behavior from another project unless the request explicitly requires it. Always access Telegram through python-telegram-bot; never call the Telegram Bot API over raw HTTP. Preserve the layered architecture and inward dependencies:
+This is a generic, product-agnostic Telegram bot boilerplate built with Python, aiogram, and SQLite. Keep it generic; do not import product-specific behavior from another project unless the request explicitly requires it. Always access Telegram through aiogram; never call the Telegram Bot API over raw HTTP. Preserve the layered architecture and inward dependencies:
 - `src/domain`: framework-independent shared types and domain concepts.
 - `src/application`: use cases, authorization, and state-transition rules.
 - `src/application/ports`: contracts consumed by application services.
@@ -90,9 +90,9 @@ Set `BOT_TOKEN` and `TELEGRAM_SUPERADMIN_ID` in `.env`. Optional values include 
 ```sh
 .venv/Scripts/python -m src.main                 # start the bot (development)
 .venv/Scripts/python -m pytest                   # run tests
-.venv/Scripts/ruff check src                     # lint
-.venv/Scripts/ruff format --check src            # formatting check
-.venv/Scripts/pyright                            # type check
+.venv/Scripts/python -m ruff check src          # lint
+.venv/Scripts/python -m ruff format --check src # formatting check
+.venv/Scripts/python -m pyright                 # type check
 ```
 
 ## Architecture and clean-code conventions
@@ -180,7 +180,7 @@ Settings, user moderation, role and permission management, and process controls 
 
 1. Use a concise title, clear section spacing, and a short instruction. Keep user-facing messages friendly and easy to scan; avoid decorative divider lines. Localize every user-facing string in both JSON locale files.
 2. Prefer `InlineKeyboardMarkup` callbacks for navigation and administrative actions. Keep callback data short and namespaced, for example `settings:open`, `timezone:set:<IANA-zone>`, `admin:home`, `admin:list:<status>:<page>`, and `admin:action:<action>:<id>:<status>:<page>`.
-3. Use `edit_message_text` to navigate an existing screen and `reply_text` for command entry points or input prompts. Answer every callback, including denied and error cases.
+3. Use `Message.edit_text` to navigate an existing screen and `Message.answer` for command entry points or input prompts. Answer every callback, including denied and error cases.
 4. Re-check private-chat, account status, and permissions for every callback. Callback data is untrusted. Give each parent menu and child action its own permission and enforce both in `UserService`, not only by hiding buttons.
 5. Include a clear back/navigation button. Paginate potentially unbounded lists.
 6. Keep buttons and callback data within Telegram limits. Do not include secrets or sensitive information in callback data.
@@ -275,7 +275,7 @@ py-tg-boilerplate/
 │   │       │   └── timezone_input.py           # User-scoped custom time-zone input flow
 │   │       ├── admin_menu.py                   # Compatibility facade for admin exports
 │   │       ├── admin_menu_test.py
-│   │       ├── bot.py                          # python-telegram-bot application and command wiring
+│   │       ├── bot.py                          # aiogram dispatcher and command wiring
 │   │       ├── callback_registration.py        # Callback handler pattern registration
 │   │       ├── i18n.py                         # Typed translation lookup
 │   │       ├── keyboard.py                     # Inline keyboard builder

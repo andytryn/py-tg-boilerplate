@@ -1,91 +1,98 @@
-from typing import Any, cast
+from typing import Any
 
+from aiogram import Router
+from aiogram.types import CallbackQuery
+
+from src.application.user_service import UserService
 from src.domain.user import Language
 from src.presentation.telegram.callback_registration import add_callback_handler
 from src.presentation.telegram.i18n import t
 from src.presentation.telegram.settings.keyboards import language_keyboard
 from src.presentation.telegram.settings.screens import show_settings_menu, show_time_zone_menu
+from src.presentation.telegram.shared import (
+    callback_message,
+    edit_callback_message,
+    is_private_callback,
+)
 
 
-def register_settings_callback_handlers(application: Any, users: Any) -> None:
-    async def open_settings(update: Any, context: Any) -> None:
-        user = update.effective_user
-        if (
-            user is None
-            or update.effective_chat is None
-            or update.effective_chat.type != "private"
-            or not users.can_access_settings_menu(user.id)
-        ):
-            language = users.get_language(user.id) if user is not None else "id"
-            await update.callback_query.answer(text=t(language, "accessDenied"), show_alert=True)
+def register_settings_callback_handlers(router: Router, users: UserService) -> None:
+    async def open_settings(query: CallbackQuery, match: Any) -> None:
+        if not is_private_callback(query) or not users.can_access_settings_menu(query.from_user.id):
+            await query.answer(
+                text=t(users.get_language(query.from_user.id), "accessDenied"), show_alert=True
+            )
             return
-        await show_settings_menu(update, users)
+        await show_settings_menu(query, users)
 
-    async def open_time_zone(update: Any, context: Any) -> None:
-        await show_time_zone_menu(update, users)
+    async def open_time_zone(query: CallbackQuery, match: Any) -> None:
+        await show_time_zone_menu(query, users)
 
-    async def open_language(update: Any, context: Any) -> None:
-        query = update.callback_query
-        user = update.effective_user
-        if user is None or update.effective_chat is None or update.effective_chat.type != "private":
-            language = users.get_language(user.id) if user is not None else "id"
-            await query.answer(text=t(language, "settingsPrivate"), show_alert=True)
+    async def open_language(query: CallbackQuery, match: Any) -> None:
+        if not is_private_callback(query):
+            await query.answer(
+                text=t(users.get_language(query.from_user.id), "settingsPrivate"), show_alert=True
+            )
             return
-        if not users.can_access_settings_menu(user.id) or not users.can_access_language_menu(
-            user.id
-        ):
-            await query.answer(text=t(users.get_language(user.id), "accessDenied"), show_alert=True)
+        if not users.can_access_settings_menu(
+            query.from_user.id
+        ) or not users.can_access_language_menu(query.from_user.id):
+            await query.answer(
+                text=t(users.get_language(query.from_user.id), "accessDenied"), show_alert=True
+            )
             return
-        language = users.get_language(user.id)
-        await query.edit_message_text(
+        language = users.get_language(query.from_user.id)
+        if callback_message(query) is None:
+            await query.answer()
+            return
+        await edit_callback_message(
+            query,
             t(language, "languagePrompt"),
             reply_markup=language_keyboard(language).build(),
         )
         await query.answer()
 
-    async def set_language(update: Any, context: Any) -> None:
-        query = update.callback_query
-        user = update.effective_user
+    async def set_language(query: CallbackQuery, match: Any) -> None:
         if (
-            user is None
-            or update.effective_chat is None
-            or update.effective_chat.type != "private"
-            or not users.can_access_settings_menu(user.id)
-            or not users.can_access_language_menu(user.id)
+            not is_private_callback(query)
+            or not users.can_access_settings_menu(query.from_user.id)
+            or not users.can_access_language_menu(query.from_user.id)
         ):
-            language = users.get_language(user.id) if user is not None else "id"
-            await query.answer(text=t(language, "accessDenied"), show_alert=True)
+            await query.answer(
+                text=t(users.get_language(query.from_user.id), "accessDenied"), show_alert=True
+            )
             return
-        language = cast(Language, str(context.match.group(1)))  # type: ignore[union-attr]
-        users.set_language(user.id, language)
-        await show_settings_menu(update, users, False)
+        language: Language = match.group(1)
+        users.set_language(query.from_user.id, language)
+        await show_settings_menu(query, users, False)
         await query.answer(text=t(language, "languageChanged"))
 
-    async def set_time_zone(update: Any, context: Any) -> None:
-        query = update.callback_query
-        user = update.effective_user
-        if user is None or update.effective_chat is None or update.effective_chat.type != "private":
-            language = users.get_language(user.id) if user is not None else "id"
-            await query.answer(text=t(language, "settingsPrivate"), show_alert=True)
+    async def set_time_zone(query: CallbackQuery, match: Any) -> None:
+        if not is_private_callback(query):
+            await query.answer(
+                text=t(users.get_language(query.from_user.id), "settingsPrivate"), show_alert=True
+            )
             return
-        if not users.can_access_settings_menu(user.id) or not users.can_access_time_zone_menu(
-            user.id
-        ):
-            await query.answer(text=t(users.get_language(user.id), "accessDenied"), show_alert=True)
+        if not users.can_access_settings_menu(
+            query.from_user.id
+        ) or not users.can_access_time_zone_menu(query.from_user.id):
+            await query.answer(
+                text=t(users.get_language(query.from_user.id), "accessDenied"), show_alert=True
+            )
             return
         try:
-            zone = str(context.match.group(1))  # type: ignore[union-attr]
-            users.set_time_zone(user.id, zone)
-            await show_time_zone_menu(update, users, False)
-            language = users.get_language(user.id)
+            zone = str(match.group(1))
+            users.set_time_zone(query.from_user.id, zone)
+            await show_time_zone_menu(query, users, False)
+            language = users.get_language(query.from_user.id)
             await query.answer(text=t(language, "timezoneSaved", {"zone": zone}))
         except Exception:
             await query.answer(
-                text=t(users.get_language(user.id), "timezoneInvalid"), show_alert=True
+                text=t(users.get_language(query.from_user.id), "timezoneInvalid"), show_alert=True
             )
 
-    add_callback_handler(application, "settings:open", open_settings)
-    add_callback_handler(application, "settings:timezone", open_time_zone)
-    add_callback_handler(application, "settings:language", open_language)
-    add_callback_handler(application, r"^language:set:(id|en)$", set_language)
-    add_callback_handler(application, r"^timezone:set:(.+)$", set_time_zone)
+    add_callback_handler(router, "settings:open", open_settings)
+    add_callback_handler(router, "settings:timezone", open_time_zone)
+    add_callback_handler(router, "settings:language", open_language)
+    add_callback_handler(router, r"^language:set:(id|en)$", set_language)
+    add_callback_handler(router, r"^timezone:set:(.+)$", set_time_zone)

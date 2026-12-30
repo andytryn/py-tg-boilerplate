@@ -2,9 +2,24 @@ import re
 from collections.abc import Callable
 from typing import Any
 
-from telegram.ext import Application, CallbackQueryHandler
+from aiogram import Router
+from aiogram.filters import Filter
+from aiogram.types import CallbackQuery
 
-Callback = Callable[[Any, Any], Any]
+Callback = Callable[[CallbackQuery, re.Match[str]], Any]
+
+
+class CallbackPattern(Filter):
+    def __init__(self, pattern: str | re.Pattern[str]) -> None:
+        self.pattern = compile_pattern(pattern)
+
+    async def __call__(self, query: CallbackQuery) -> bool | dict[str, Any]:
+        if query.data is None:
+            return False
+        match = self.pattern.search(query.data)
+        if match is None:
+            return False
+        return {"callback_match": match}
 
 
 def compile_pattern(pattern: str | re.Pattern[str]) -> re.Pattern[str]:
@@ -16,8 +31,11 @@ def compile_pattern(pattern: str | re.Pattern[str]) -> re.Pattern[str]:
 
 
 def add_callback_handler(
-    application: Application,
+    router: Router,
     pattern: str | re.Pattern[str],
     callback: Callback,
 ) -> None:
-    application.add_handler(CallbackQueryHandler(callback, pattern=compile_pattern(pattern)))
+    async def handler(query: CallbackQuery, callback_match: re.Match[str]) -> None:
+        await callback(query, callback_match)
+
+    router.callback_query.register(handler, CallbackPattern(pattern))

@@ -1,4 +1,4 @@
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 
 class InlineKeyboard:
@@ -6,7 +6,7 @@ class InlineKeyboard:
         self.rows: list[list[InlineKeyboardButton]] = [[]]
 
     def text(self, label: str, callback_data: str) -> "InlineKeyboard":
-        self.rows[-1].append(InlineKeyboardButton(label, callback_data=callback_data))
+        self.rows[-1].append(InlineKeyboardButton(text=label, callback_data=callback_data))
         return self
 
     def row(self) -> "InlineKeyboard":
@@ -15,4 +15,4 @@ class InlineKeyboard:
         return self
 
     def build(self) -> InlineKeyboardMarkup:
-        return InlineKeyboardMarkup([row for row in self.rows if row])
+        return InlineKeyboardMarkup(inline_keyboard=[row for row in self.rows if row])

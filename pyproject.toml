@@ -1,10 +1,10 @@
 [project]
 name = "py-tg-boilerplate"
 version = "1.0.0"
-description = "A production-minded starter for private-chat Telegram bots, built with Python, python-telegram-bot, and SQLite."
+description = "A production-minded starter for private-chat Telegram bots, built with Python, aiogram, and SQLite."
 requires-python = ">=3.12"
 dependencies = [
-  "python-telegram-bot==22.5",
+  "aiogram==3.22.0",
   "python-dotenv==1.1.1",
   "tzdata==2025.2",
 ]

@@ -1,29 +1,28 @@
-from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 from src.domain.user import PERMISSIONS, User
 from src.presentation.telegram.notifications import notify_user, notify_verification_reviewers
 
 
-def notification_context(sent: list[dict[str, Any]]) -> Any:
-    class FakeBot:
-        async def send_message(
-            self,
-            chat_id: int,
-            text: str,
-            parse_mode: str | None = None,
-            reply_markup: Any = None,
-        ) -> None:
-            sent.append(
-                {
-                    "chat_id": chat_id,
-                    "text": text,
-                    "parse_mode": parse_mode,
-                    "reply_markup": reply_markup,
-                }
-            )
+class FakeBot:
+    def __init__(self, sent: list[dict[str, Any]]) -> None:
+        self.sent = sent
 
-    return SimpleNamespace(bot=FakeBot())
+    async def send_message(
+        self,
+        chat_id: int,
+        text: str,
+        parse_mode: str | None = None,
+        reply_markup: Any = None,
+    ) -> None:
+        self.sent.append(
+            {
+                "chat_id": chat_id,
+                "text": text,
+                "parse_mode": parse_mode,
+                "reply_markup": reply_markup,
+            }
+        )
 
 
 PENDING_USER = User(
@@ -39,6 +38,7 @@ PENDING_USER = User(
 
 async def test_notifies_eligible_reviewers_with_only_granted_actions() -> None:
     sent: list[dict[str, Any]] = []
+    bot = FakeBot(sent)
 
     class FakeUsers:
         def list_verification_reviewers(self) -> list[int]:
@@ -50,7 +50,7 @@ async def test_notifies_eligible_reviewers_with_only_granted_actions() -> None:
         def has_permission(self, telegram_id: int, permission: str) -> bool:
             return telegram_id == 101 and permission == PERMISSIONS.VERIFICATION_VERIFY
 
-    await notify_verification_reviewers(notification_context(sent), FakeUsers(), PENDING_USER)
+    await notify_verification_reviewers(cast(Any, bot), cast(Any, FakeUsers()), PENDING_USER)
 
     assert len(sent) == 1
     assert sent[0]["chat_id"] == 101
@@ -63,8 +63,9 @@ async def test_notifies_eligible_reviewers_with_only_granted_actions() -> None:
 
 async def test_sends_localized_account_notifications_with_dynamic_role_names() -> None:
     sent: list[dict[str, Any]] = []
+    bot = FakeBot(sent)
 
-    await notify_user(notification_context(sent), 200, "role_grant", "en", "account_reviewer")
+    await notify_user(cast(Any, bot), 200, "role_grant", "en", "account_reviewer")
 
     assert sent == [
         {

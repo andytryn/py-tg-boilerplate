@@ -1,6 +1,7 @@
-from typing import Any
+from aiogram import Bot
 
-from src.domain.user import PERMISSIONS, AuditAction, Language, User
+from src.application.user_service import UserService
+from src.domain.user import PERMISSIONS, Language, User
 from src.infrastructure.logging.logger import logger
 from src.presentation.telegram.i18n import t
 from src.presentation.telegram.keyboard import InlineKeyboard
@@ -14,8 +15,8 @@ UserNotificationAction = str
 
 
 async def notify_verification_reviewers(
-    context: Any,
-    users: Any,
+    bot: Bot,
+    users: UserService,
     user: User,
 ) -> None:
     reviewers = users.list_verification_reviewers()
@@ -68,7 +69,7 @@ async def notify_verification_reviewers(
             f"{t(language, 'verificationRequestPrompt')}"
         )
         try:
-            await context.bot.send_message(
+            await bot.send_message(
                 chat_id=reviewer_id,
                 text=message,
                 parse_mode="HTML",
@@ -98,7 +99,7 @@ def role_notification_message(
 
 
 async def notify_user(
-    context: Any,
+    bot: Bot,
     telegram_id: int,
     action: UserNotificationAction,
     language: Language = "id",
@@ -114,7 +115,7 @@ async def notify_user(
         "role_revoke": role_notification_message("role_revoke", role_name or "role", language),
     }
     try:
-        await context.bot.send_message(chat_id=telegram_id, text=messages[action])
+        await bot.send_message(chat_id=telegram_id, text=messages[action])
     except Exception as error:
         logger.warn(
             "Could not notify Telegram user",
@@ -127,7 +128,6 @@ async def notify_user(
 
 
 __all__ = [
-    "AuditAction",
     "notify_user",
     "notify_verification_reviewers",
     "role_notification_message",

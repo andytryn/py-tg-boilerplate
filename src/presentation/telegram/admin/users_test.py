@@ -12,14 +12,13 @@ from src.presentation.telegram.admin.users import show_user_roles
 MIGRATIONS = Path(__file__).resolve().parents[4] / "db" / "migrations"
 
 
-class FakeQuery:
+class FakeMessage:
     def __init__(self, result: dict[str, Any]) -> None:
         self.result = result
+        self.chat = SimpleNamespace(type="private")
+        self.message_id = 1
 
-    async def answer(self, text: str | None = None, show_alert: bool = False) -> None:
-        self.result["answers"].append({"text": text, "show_alert": show_alert})
-
-    async def edit_message_text(
+    async def edit_text(
         self,
         text: str,
         parse_mode: str | None = None,
@@ -34,15 +33,19 @@ class FakeQuery:
         self.result["buttons"] = [button for row in rows for button in row]
 
 
+class FakeQuery:
+    def __init__(self, result: dict[str, Any]) -> None:
+        self.result = result
+        self.from_user = SimpleNamespace(id=100)
+        self.message = FakeMessage(result)
+
+    async def answer(self, text: str | None = None, show_alert: bool = False) -> None:
+        self.result["answers"].append({"text": text, "show_alert": show_alert})
+
+
 def create_context() -> tuple[Any, dict[str, Any]]:
     result: dict[str, Any] = {"text": "", "buttons": [], "rows": [], "answers": []}
-    query = FakeQuery(result)
-    update = SimpleNamespace(
-        effective_user=SimpleNamespace(id=100),
-        effective_chat=SimpleNamespace(type="private"),
-        callback_query=query,
-    )
-    return update, result
+    return FakeQuery(result), result
 
 
 def create_users(roles: list[dict[str, Any]]) -> Any:
@@ -79,9 +82,9 @@ def create_users(roles: list[dict[str, Any]]) -> Any:
 
 
 async def test_shows_assignable_custom_roles_and_current_assignment_state() -> None:
-    update, result = create_context()
+    query, result = create_context()
     await show_user_roles(
-        update,
+        query,
         create_users(
             [
                 {"id": 1, "name": "super_admin"},
@@ -108,9 +111,9 @@ async def test_shows_assignable_custom_roles_and_current_assignment_state() -> N
 
 
 async def test_explains_when_no_assignable_custom_roles_exist() -> None:
-    update, result = create_context()
+    query, result = create_context()
     await show_user_roles(
-        update,
+        query,
         create_users([{"id": 1, "name": "super_admin"}, {"id": 2, "name": "users"}]),
         200,
         0,
@@ -137,9 +140,9 @@ async def test_lists_and_assigns_custom_role_through_real_application_and_sqlite
     users.register(200, None, "Johnny", None)
     users.moderate(100, 200, "verify")
     moderator = users.create_role(100, "moderator", "Moderate account activity")
-    update, result = create_context()
+    query, result = create_context()
 
-    await show_user_roles(update, users, 200, 0)
+    await show_user_roles(query, users, 200, 0)
     button = next(
         (item for item in result["buttons"] if item[1] == f"admin:userrole:{moderator.id}:200:0"),
         None,
@@ -147,7 +150,7 @@ async def test_lists_and_assigns_custom_role_through_real_application_and_sqlite
     assert button == ("➕ moderator", f"admin:userrole:{moderator.id}:200:0")
 
     users.assign_role(100, 200, moderator.id)
-    await show_user_roles(update, users, 200, 0)
+    await show_user_roles(query, users, 200, 0)
     button = next(
         (item for item in result["buttons"] if item[1] == f"admin:userrole:{moderator.id}:200:0"),
         None,

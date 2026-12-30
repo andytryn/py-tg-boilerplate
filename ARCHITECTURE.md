@@ -1,6 +1,6 @@
 # Architecture and Telegram UI
 
-This is a generic private-chat Telegram bot boilerplate. It is a Python port of the TypeScript `tg-boilerplate`, built with `python-telegram-bot` (async) and SQLite. Keep the foundational account, settings, and administration flows product-agnostic.
+This is a generic private-chat Telegram bot boilerplate. It is a Python port of the TypeScript `tg-boilerplate`, built with `aiogram` (async) and SQLite. Keep the foundational account, settings, and administration flows product-agnostic.
 
 ## Layer boundaries
 
@@ -10,7 +10,7 @@ This is a generic private-chat Telegram bot boilerplate. It is a Python port of 
 - `src/infrastructure/sqlite`: SQLite connection/transaction helpers, account repository, role/catalog repository, user-settings repository, and migration runner. `SqliteUserRepository` composes `SqliteRoleRepository` and `SqliteUserSettingsRepository` over the same database connection while preserving `UserRepository`.
 - `src/infrastructure/logging`: timestamped TTY-pretty CLI logger. Use `logger`; do not use `print`, log secrets, or log message bodies.
 - `src/infrastructure/scheduler`: process-local recurring jobs for watcher and background-task use cases. Jobs receive an abort signal, do not overlap themselves, and should be idempotent.
-- `src/presentation/telegram`: `python-telegram-bot` command handlers, `InlineKeyboardMarkup` screens, callback navigation, private-chat checks, notification delivery, and presentation formatting.
+- `src/presentation/telegram`: `aiogram` command handlers, `InlineKeyboardMarkup` screens, callback navigation, private-chat checks, notification delivery, and presentation formatting.
 - `src/presentation/telegram/locales`: Indonesian and English JSON translations. Keep both files' keys in sync.
 - `src/presentation/telegram/i18n.py`: typed JSON locale lookup and placeholder interpolation.
 - `src/presentation/telegram/admin/` and `src/presentation/telegram/settings/`: cohesive Admin Panel and Settings screens, keyboards, input flows, feature callback handlers, and their composition; `admin_menu.py` and `settings_menu.py` remain compatibility facades.
@@ -54,11 +54,11 @@ Model conversational input explicitly in the Telegram presentation layer and sco
 - Support Indonesian and English from the per-user language preference. Add every new user-facing string to both `locales/id.json` and `locales/en.json`, then access it through `t(language, key, variables)`.
 - Use concise titles, suitable emoji, clear spacing, and short instructions. Avoid decorative divider lines; keep messages easy to scan on mobile.
 - Use `InlineKeyboardMarkup` for settings, menus, paged lists, and confirmations. Namespace callbacks consistently, e.g. `settings:open`, `timezone:set:<zone>`, `admin:home`, `admin:pending:<page>`, and `admin:action:<action>:<id>:<status>:<page>`. Callback payloads are untrusted, compact, and contain no secrets.
-- Use `edit_message_text` to navigate an existing inline screen and `reply_text` for command entry points and conversational prompts. Always answer callbacks with `query.answer(...)`, including denial/error paths.
+- Use `Message.edit_text` to navigate an existing inline screen and `Message.answer` for command entry points and conversational prompts. Always answer callbacks with `query.answer(...)`, including denial/error paths.
 - Validate private chat, account status, and permissions in every callback. A hidden button is not access control. Route important decisions through `UserService`.
 - Include a back button, paginate potentially unbounded account/request lists, and keep messages and buttons within Telegram limits.
 - Keep presentation-only formatting out of the domain and application layers.
-- Register command/message handlers before catch-all text handlers; `python-telegram-bot` stops processing a group after the first matching handler, so the time-zone and catalog text-input handlers live in separate handler groups.
+- Register command/message handlers before catch-all text handlers; aiogram routes an update to the first matching handler, so the time-zone and catalog text-input handlers use pending-input filters that only match their own user-scoped state.
 
 ## Account and access flow
 
@@ -85,7 +85,7 @@ The private-chat-only Admin Panel uses independent permissions for the panel, Us
 
 Treat the table as a permission checklist whenever adding or changing a screen, submenu, callback, or sensitive operation. A child must pass both its parent checks and its own specific checks in the visible keyboard, callback handler, and application service; do not rely on hidden buttons or callback data as authorization. Keep management of roles/permissions and assignment of account roles restricted to the configured super administrator. When adding a permission, add its typed domain constant and seed in the existing permissions table migration as a uniquely identified section, verify the super-admin grant (including its future-permission trigger), and write tests for allowed and denied paths. Update the table and the matching README/AGENT guidance when changing the model.
 
-The Admin Panel groups paginated account lists under **Users** (active, pending, rejected, blocked), each controlled separately from account-detail/moderation access and role assignment. The configured super administrator can create, edit, and delete custom roles and permissions, attach permissions to roles, and grant/revoke roles on verified accounts. The configured `super_admin` role and built-in permissions are protected, and `super_admin` cannot be assigned manually. `super_admin` and `users` are the seeded roles. Ordinary accounts receive `users` at registration; after verification this role grants Settings, time-zone, and language access, but no Admin Panel permissions. Each ordinary account has one active role: assigning a custom role replaces its current role, revoking that role restores `users`, and existing databases are normalized by migration. Additional roles use the same database-ID-based CRUD and assignment flow; role-management permission remains restricted to the configured super administrator. Catalog names are validated in the application service. Restart restarts `python-telegram-bot` long polling in the current process. Shutdown stops polling and closes SQLite; a process supervisor, if present, is responsible for restarting the process.
+The Admin Panel groups paginated account lists under **Users** (active, pending, rejected, blocked), each controlled separately from account-detail/moderation access and role assignment. The configured super administrator can create, edit, and delete custom roles and permissions, attach permissions to roles, and grant/revoke roles on verified accounts. The configured `super_admin` role and built-in permissions are protected, and `super_admin` cannot be assigned manually. `super_admin` and `users` are the seeded roles. Ordinary accounts receive `users` at registration; after verification this role grants Settings, time-zone, and language access, but no Admin Panel permissions. Each ordinary account has one active role: assigning a custom role replaces its current role, revoking that role restores `users`, and existing databases are normalized by migration. Additional roles use the same database-ID-based CRUD and assignment flow; role-management permission remains restricted to the configured super administrator. Catalog names are validated in the application service. Restart restarts `aiogram` long polling in the current process. Shutdown stops polling and closes SQLite; a process supervisor, if present, is responsible for restarting the process.
 
 ## Settings
 

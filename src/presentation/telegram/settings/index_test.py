@@ -1,28 +1,33 @@
-from typing import Any
+from typing import Any, cast
 
-from telegram.ext import CallbackQueryHandler, MessageHandler
-
+from src.presentation.telegram.callback_registration import CallbackPattern
 from src.presentation.telegram.settings.index import register_settings_menu
 
 
-class FakeApplication:
+class FakeRegistry:
     def __init__(self) -> None:
-        self.callback_routes: list[str] = []
-        self.message_handlers: list[str] = []
+        self.registrations: list[tuple[Any, tuple[Any, ...]]] = []
 
-    def add_handler(self, handler: Any, group: int = 0) -> None:
-        if isinstance(handler, CallbackQueryHandler):
-            pattern = getattr(handler, "pattern", None)
-            self.callback_routes.append(getattr(pattern, "pattern", str(pattern)))
-        elif isinstance(handler, MessageHandler):
-            self.message_handlers.append("message:text")
+    def register(self, handler: Any, *filters: Any) -> None:
+        self.registrations.append((handler, filters))
+
+
+class FakeRouter:
+    def __init__(self) -> None:
+        self.callback_query = FakeRegistry()
+        self.message = FakeRegistry()
 
 
 def test_registers_settings_callbacks_and_input_handlers_exactly_once() -> None:
-    application = FakeApplication()
-    register_settings_menu(application, {})
+    router = FakeRouter()
+    register_settings_menu(cast(Any, router), cast(Any, {}))
 
-    assert len(set(application.callback_routes)) == len(application.callback_routes)
+    callback_routes = [
+        filters[0].pattern.pattern
+        for _, filters in router.callback_query.registrations
+        if isinstance(filters[0], CallbackPattern)
+    ]
+    assert len(set(callback_routes)) == len(callback_routes)
     for route in [
         "settings:open",
         "settings:admin",
@@ -33,5 +38,5 @@ def test_registers_settings_callbacks_and_input_handlers_exactly_once() -> None:
         r"^timezone:set:(.+)$",
     ]:
         expected = route if route.startswith("^") else f"^{route}$"
-        assert expected in application.callback_routes, f"Missing settings callback route: {route}"
-    assert application.message_handlers == ["message:text"]
+        assert expected in callback_routes, f"Missing settings callback route: {route}"
+    assert len(router.message.registrations) == 1

@@ -1,5 +1,6 @@
-from typing import Any
+from aiogram.types import CallbackQuery
 
+from src.application.user_service import UserService
 from src.domain.user import Language, UserStatus
 from src.presentation.telegram.i18n import t
 from src.presentation.telegram.keyboard import InlineKeyboard
@@ -7,9 +8,8 @@ from src.presentation.telegram.keyboard import InlineKeyboard
 PAGE_SIZE = 5
 
 
-def language_for(update: Any, users: Any) -> Language:
-    user = getattr(update, "effective_user", None)
-    return users.get_language(user.id) if user is not None else "id"
+def language_for(query: CallbackQuery, users: UserService) -> Language:
+    return users.get_language(query.from_user.id) if query.from_user is not None else "id"
 
 
 def add_main_menu_button(keyboard: InlineKeyboard, language: Language) -> InlineKeyboard:

@@ -3,8 +3,12 @@ import contextlib
 import signal
 from typing import Any
 
-from telegram import BotCommand, BotCommandScopeAllGroupChats, BotCommandScopeAllPrivateChats
-from telegram.ext import Application
+from aiogram import Bot, Dispatcher
+from aiogram.types import (
+    BotCommand,
+    BotCommandScopeAllGroupChats,
+    BotCommandScopeAllPrivateChats,
+)
 
 from src.application.user_service import UserService
 from src.config.env import env
@@ -18,27 +22,27 @@ user_service = UserService(user_repository, env.super_admin_telegram_id)
 scheduler = Scheduler(logger)
 
 
-async def register_bot_commands(application: Application) -> None:
+async def register_bot_commands(bot: Bot) -> None:
     commands = [
-        BotCommand("start", "Register or open the main menu"),
-        BotCommand("cancel", "Cancel the current input operation"),
+        BotCommand(command="start", description="Register or open the main menu"),
+        BotCommand(command="cancel", description="Cancel the current input operation"),
     ]
     localized_commands = {
         "id": [
-            BotCommand("start", "Daftar atau buka menu utama"),
-            BotCommand("cancel", "Batalkan input yang sedang berlangsung"),
+            BotCommand(command="start", description="Daftar atau buka menu utama"),
+            BotCommand(command="cancel", description="Batalkan input yang sedang berlangsung"),
         ],
         "en": commands,
     }
     try:
-        await application.bot.set_my_commands(commands, scope=BotCommandScopeAllPrivateChats())
+        await bot.set_my_commands(commands, scope=BotCommandScopeAllPrivateChats())
         for language, localized in localized_commands.items():
-            await application.bot.set_my_commands(
+            await bot.set_my_commands(
                 localized,
                 scope=BotCommandScopeAllPrivateChats(),
                 language_code=language,
             )
-        await application.bot.delete_my_commands(scope=BotCommandScopeAllGroupChats())
+        await bot.delete_my_commands(scope=BotCommandScopeAllGroupChats())
         logger.info("Indonesian and English Telegram command menus registered.")
     except Exception as error:
         logger.warn(
@@ -51,20 +55,31 @@ async def run() -> None:
     stopping = False
     restarting = False
     stop_event = asyncio.Event()
-    application: Application | None = None
+    polling_task: asyncio.Task[None] | None = None
+    dispatcher: Dispatcher
+
+    bot = Bot(token=env.bot_token)
+
+    async def start_polling() -> None:
+        nonlocal polling_task
+        polling_task = asyncio.create_task(dispatcher.start_polling(bot, handle_signals=False))
 
     async def restart_bot() -> None:
         nonlocal restarting
-        if stopping or restarting or application is None:
+        if stopping or restarting:
             return
         restarting = True
         logger.warn("Bot restart requested by super administrator.")
-        await application.updater.stop()  # type: ignore[union-attr]
+        await dispatcher.stop_polling()
+        if polling_task is not None:
+            with contextlib.suppress(Exception):
+                await polling_task
         if stopping:
+            restarting = False
             return
         await asyncio.sleep(0.5)
         restarting = False
-        await application.updater.start_polling()  # type: ignore[union-attr]
+        await start_polling()
 
     async def shutdown(reason: str) -> None:
         nonlocal stopping
@@ -74,8 +89,8 @@ async def run() -> None:
         logger.info(f"Shutting down bot ({reason}).")
         stop_event.set()
 
-    application = create_telegram_bot(
-        env.bot_token,
+    dispatcher = create_telegram_bot(
+        bot,
         user_service,
         restart_bot,
         lambda: shutdown("admin request"),
@@ -94,19 +109,23 @@ async def run() -> None:
                     signal_value, lambda _signum, _frame, name=signal_name: handle_signal(name)
                 )
 
-    await register_bot_commands(application)
+    await register_bot_commands(bot)
     scheduler.start()
-    await application.initialize()
-    await application.start()
-    await application.updater.start_polling()  # type: ignore[union-attr]
-    logger.info(f"Bot @{application.bot.username} is running.")
+    await start_polling()
+    try:
+        me = await bot.get_me()
+        logger.info(f"Bot @{me.username} is running.")
+    except Exception:
+        logger.warn("Could not load bot profile before polling.")
 
     await stop_event.wait()
 
-    await application.updater.stop()  # type: ignore[union-attr]
+    await dispatcher.stop_polling()
+    if polling_task is not None:
+        with contextlib.suppress(Exception):
+            await polling_task
     await scheduler.stop()
-    await application.stop()
-    await application.shutdown()
+    await bot.session.close()
     database.close()
     logger.info("Bot stopped and database closed.")
 
