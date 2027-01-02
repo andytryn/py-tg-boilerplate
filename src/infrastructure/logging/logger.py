@@ -2,6 +2,7 @@ import json
 import os
 import sys
 import traceback
+from collections import deque
 from datetime import UTC, datetime
 from typing import Any
 
@@ -28,6 +29,17 @@ LEVEL_COLOR: dict[str, str] = {
 RESET = "\u001b[0m"
 _configured_level = os.environ.get("LOG_LEVEL", "info").lower()
 minimum_level = _configured_level if _configured_level in LEVEL_WEIGHT else "info"
+_recent_logs: deque[str] = deque(maxlen=200)
+
+
+def recent_logs(limit: int = 15) -> list[str]:
+    if limit <= 0:
+        return []
+    return list(_recent_logs)[-limit:]
+
+
+def clear_recent_logs() -> None:
+    _recent_logs.clear()
 
 
 def serialize_error(value: Any) -> Any:
@@ -48,9 +60,11 @@ def write(level: str, message: str, details: Any = None) -> None:
     is_tty = sys.stdout.isatty()
     color = LEVEL_COLOR[level] if is_tty else ""
     reset = RESET if is_tty else ""
+    plain_prefix = f"{level.upper():<5} [{timestamp}] ({os.getpid()}):"
     prefix = f"{color}{level.upper():<5}{reset} [{timestamp}] ({os.getpid()}):"
     extra = "" if details is None else f" {json.dumps(serialize_error(details), default=str)}"
     line = f"{prefix} {message}{extra}\n"
+    _recent_logs.append(f"{plain_prefix} {message}{extra}")
     stream = sys.stderr if level in ("error", "fatal") else sys.stdout
     stream.write(line)
     stream.flush()

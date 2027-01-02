@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Interactive installer for py-tg-boilerplate.
+"""Interactive installer for this project.
 
 Prompts for the required environment values, writes `.env`, installs the
 project dependencies into a local `.venv`, and on Linux optionally installs
@@ -20,7 +20,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-SERVICE_NAME = "py-tg-boilerplate"
+SERVICE_NAME = ROOT.name
 LOG_LEVELS = ("trace", "debug", "info", "warn", "error", "fatal")
 TOKEN_PATTERN = re.compile(r"^\d+:[A-Za-z0-9_-]{20,}$")
 VALIDATOR = Callable[[str], str]
@@ -173,6 +173,35 @@ def ensure_venv_and_reexec(root: Path) -> Path:
     return venv_python
 
 
+def ensure_pip(venv_python: Path) -> bool:
+    if (
+        subprocess.run(
+            [str(venv_python), "-m", "pip", "--version"],
+            capture_output=True,
+            check=False,
+        ).returncode
+        == 0
+    ):
+        return True
+    print("pip belum ada di .venv; mencoba bootstrap dengan ensurepip ...")
+    if (
+        subprocess.run(
+            [str(venv_python), "-m", "ensurepip", "--upgrade"],
+            check=False,
+        ).returncode
+        != 0
+    ):
+        return False
+    return (
+        subprocess.run(
+            [str(venv_python), "-m", "pip", "--version"],
+            capture_output=True,
+            check=False,
+        ).returncode
+        == 0
+    )
+
+
 def install_systemd_service(unit_content: str, service_name: str = SERVICE_NAME) -> bool:
     systemctl = shutil.which("systemctl")
     if systemctl is None:
@@ -207,9 +236,16 @@ def install_systemd_service(unit_content: str, service_name: str = SERVICE_NAME)
 
 
 def main() -> int:
-    print("=== py-tg-boilerplate automatic setup ===")
+    print(f"=== {SERVICE_NAME} automatic setup ===")
     root = ROOT
     venv_python = ensure_venv_and_reexec(root)
+    if not ensure_pip(venv_python):
+        print(
+            "Gagal menyiapkan pip di .venv. Di Debian/Ubuntu jalankan:\n"
+            "  sudo apt install -y python3-venv python3-pip\n"
+            "lalu hapus folder .venv dan jalankan ulang setup.py."
+        )
+        return 1
     env_path = root / ".env"
     existing = parse_env_file(env_path)
     if existing:
@@ -219,12 +255,12 @@ def main() -> int:
     write_env_file(env_path, values)
     print(f".env berhasil ditulis: {env_path}")
 
-    if ask_yes_no("Pasang/perbarui dependency proyek sekarang?", True):
-        if not run_command([str(venv_python), "-m", "pip", "install", "--upgrade", "pip"]):
-            print("Peringatan: gagal memperbarui pip; mencoba melanjutkan.")
-        if not run_command([str(venv_python), "-m", "pip", "install", "-e", "."]):
-            print("Gagal memasang dependency. Periksa koneksi internet lalu coba lagi.")
-            return 1
+    print("Memasang dependency proyek ...")
+    if not run_command([str(venv_python), "-m", "pip", "install", "--upgrade", "pip"]):
+        print("Peringatan: gagal memperbarui pip; mencoba melanjutkan.")
+    if not run_command([str(venv_python), "-m", "pip", "install", "-e", "."]):
+        print("Gagal memasang dependency. Periksa koneksi internet lalu coba lagi.")
+        return 1
 
     if platform.system() == "Linux" and Path("/run/systemd/system").exists():
         if ask_yes_no("Pasang systemd service dan aktifkan autostart saat boot?", True):

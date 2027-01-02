@@ -1,6 +1,8 @@
 import asyncio
 import contextlib
+import os
 import signal
+import sys
 from typing import Any
 
 from aiogram import Bot, Dispatcher
@@ -13,9 +15,11 @@ from aiogram.types import (
 from src.application.user_service import UserService
 from src.config.env import env
 from src.infrastructure.logging.logger import logger
+from src.infrastructure.restart_notice import pop_restart_notice
 from src.infrastructure.scheduler.scheduler import Scheduler
 from src.infrastructure.sqlite.database import database, user_repository
 from src.presentation.telegram.bot import create_telegram_bot
+from src.presentation.telegram.i18n import t as translate
 from src.presentation.telegram.telegram_error import safe_telegram_error_details
 
 user_service = UserService(user_repository, env.super_admin_telegram_id)
@@ -53,7 +57,6 @@ async def register_bot_commands(bot: Bot) -> None:
 
 async def run() -> None:
     stopping = False
-    restarting = False
     stop_event = asyncio.Event()
     polling_task: asyncio.Task[None] | None = None
     dispatcher: Dispatcher
@@ -64,22 +67,10 @@ async def run() -> None:
         nonlocal polling_task
         polling_task = asyncio.create_task(dispatcher.start_polling(bot, handle_signals=False))
 
-    async def restart_bot() -> None:
-        nonlocal restarting
-        if stopping or restarting:
-            return
-        restarting = True
-        logger.warn("Bot restart requested by super administrator.")
-        await dispatcher.stop_polling()
-        if polling_task is not None:
-            with contextlib.suppress(Exception):
-                await polling_task
-        if stopping:
-            restarting = False
-            return
-        await asyncio.sleep(0.5)
-        restarting = False
-        await start_polling()
+    async def restart_process() -> None:
+        logger.warn("Bot process restarting.")
+        database.close()
+        os.execv(sys.executable, [sys.executable, "-m", "src.main"])
 
     async def shutdown(reason: str) -> None:
         nonlocal stopping
@@ -92,8 +83,9 @@ async def run() -> None:
     dispatcher = create_telegram_bot(
         bot,
         user_service,
-        restart_bot,
+        restart_process,
         lambda: shutdown("admin request"),
+        restart_process,
     )
 
     loop = asyncio.get_running_loop()
@@ -117,6 +109,34 @@ async def run() -> None:
         logger.info(f"Bot @{me.username} is running.")
     except Exception:
         logger.warn("Could not load bot profile before polling.")
+
+    async def notify_restart_complete() -> None:
+        notice = pop_restart_notice()
+        if notice is None:
+            return
+        chat_id, message_id = notice
+        language = user_service.get_language(chat_id)
+        text = translate(language, "restartSuccess")
+        if message_id is not None:
+            try:
+                await bot.edit_message_text(
+                    chat_id=chat_id,
+                    message_id=message_id,
+                    text=text,
+                    parse_mode="HTML",
+                )
+                return
+            except Exception:
+                pass
+        try:
+            await bot.send_message(chat_id=chat_id, text=text, parse_mode="HTML")
+        except Exception as error:
+            logger.warn(
+                "Could not send restart completion message",
+                safe_telegram_error_details(error),
+            )
+
+    await notify_restart_complete()
 
     await stop_event.wait()
 

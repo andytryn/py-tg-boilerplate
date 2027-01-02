@@ -15,3 +15,11 @@ def test_does_not_expose_wrapped_network_error_or_handle_unknown_values() -> Non
         "errorName": "TelegramError"
     }
     assert safe_telegram_error_details("private message body") == {"errorName": "UnknownError"}
+
+
+def test_classifies_known_telegram_error_kinds_without_exposing_message() -> None:
+    error = TelegramBadRequest(method=None, message="message is not modified: same content")  # type: ignore[arg-type]
+    assert safe_telegram_error_details(error) == {
+        "errorName": "TelegramError",
+        "errorKind": "messageNotModified",
+    }

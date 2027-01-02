@@ -95,6 +95,7 @@ def create_telegram_bot(
     users: UserService,
     on_restart: Callable[[], Awaitable[None]],
     on_shutdown: Callable[[], Awaitable[None]],
+    on_process_restart: Callable[[], Awaitable[None]] | None = None,
 ) -> Dispatcher:
     dispatcher = Dispatcher()
     dispatcher.update.outer_middleware(ProfileMiddleware(users))
@@ -191,7 +192,7 @@ def create_telegram_bot(
     router.message.register(cancel_handler, Command("cancel"))
     add_callback_handler(router, "menu:home", menu_home)
     register_settings_menu(router, users)
-    register_admin_menu(router, users, on_restart, on_shutdown)
+    register_admin_menu(router, users, on_restart, on_shutdown, on_process_restart)
 
     async def error_handler(event: ErrorEvent) -> bool:
         logger.error("Telegram update failed", safe_telegram_error_details(event.exception))

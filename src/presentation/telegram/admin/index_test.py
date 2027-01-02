@@ -42,6 +42,18 @@ def test_registers_admin_handlers_for_every_feature_without_duplicate_routes() -
         "admin:restart:confirm",
         "admin:shutdown",
         "admin:shutdown:confirm",
+        "admin:database",
+        "admin:database:export",
+        "admin:database:reset",
+        "admin:database:reset:confirm",
+        "admin:database:import",
+        "admin:database:import:confirm",
+        "admin:database:import:cancel",
+        "admin:terminal",
+        "admin:uninstall",
+        "admin:uninstall:confirm",
+        "admin:update",
+        "admin:update:confirm",
         r"^admin:list:(verified|rejected|blocked):(\d+)$",
         r"^admin:userroles:(\d+):(\d+)$",
         r"^admin:roleperm:(\d+):(\d+)$",
@@ -49,4 +61,4 @@ def test_registers_admin_handlers_for_every_feature_without_duplicate_routes() -
     ]:
         expected = route if route.startswith("^") else f"^{route}$"
         assert expected in callback_routes, f"Missing admin callback route: {route}"
-    assert len(router.message.registrations) == 1
+    assert len(router.message.registrations) == 2
